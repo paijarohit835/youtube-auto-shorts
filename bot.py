@@ -37,20 +37,28 @@ def save_history(topics):
 def generate_viral_script(used_topics):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = f"""
-You are an elite viral YouTube Shorts producer. Your goal is maximum viewer retention in the first 2 seconds.
+You are a master short-form storyteller for YouTube Shorts. Write a script that sounds like a sharp, engaging human creator explaining ONE fascinating story or idea, not a list of random trivia.
 
-1. Review this list of already covered topics and choose something completely fresh: {used_topics[-30:]}
-2. Pick a fascinating angle: a mind-bending science paradox, a dark historical mystery, a counter-intuitive psychology fact, or an extreme nature phenomenon.
-3. Brainstorm 3 distinct opening hooks, evaluate which creates the strongest curiosity gap in under 2 seconds, discard the weaker 2, and keep the winner.
-4. Write a punchy, fast-paced 115-to-135-word script (roughly 45 seconds spoken). Start immediately with the winning hook. Do NOT say "Did you know" or "Hello". End with a sentence that loops seamlessly back into the first word of the hook.
-5. Provide 6 simple 1-to-2-word English visual search queries for stock videos matching the script flow.
+1. Review these previously used topics and choose a completely new, specific subject: {used_topics[-30:]}
+2. Focus on ONE single story, psychological experiment, historical event, or scientific paradox. Every single sentence must connect directly to the previous sentence to prove one clear point.
+3. Structure the 115-to-130-word script into four strict beats:
+   - Beat 1 (The Hook, 1 sentence): A bold, specific claim or question that creates immediate curiosity in 2 seconds.
+   - Beat 2 (The Setup, 2 sentences): Explain what happened or what people normally assume.
+   - Beat 3 (The Twist, 2 sentences): Reveal the unexpected turning point, flaw, or hidden truth using natural transitions like "but," "turns out," or "the problem was."
+   - Beat 4 (The Payoff, 1 sentence): Deliver the final takeaway that ties back to the opening hook so the story feels complete and meaningful.
+4. Writing style rules:
+   - Write in natural spoken English using contractions (don't, didn't, it's, that's).
+   - Vary sentence length. Mix short 5-word punchy sentences with normal explanatory sentences.
+   - Never use clichés like "Did you know," "In this video," "Imagine this," or "Let's dive in."
+   - Do not list disconnected facts. Tell one cohesive mini-story from start to finish.
+5. Provide 6 simple 1-to-2-word visual search queries for vertical stock videos that match each beat in chronological order.
 
-Return ONLY valid JSON matching this schema:
+Return ONLY valid JSON matching this exact schema:
 {{
-  "topic": "Short topic label",
-  "title": "Catchy viral title under 50 characters #Shorts",
-  "description": "2-sentence curiosity summary with 4 relevant hashtags",
-  "script": "Full spoken voiceover script without stage directions",
+  "topic": "Short specific topic label",
+  "title": "Catchy curiosity title under 50 characters #Shorts",
+  "description": "2-sentence summary of the point of the video with 4 relevant hashtags",
+  "script": "Full spoken voiceover script without beat labels or stage directions",
   "search_queries": ["query 1", "query 2", "query 3", "query 4", "query 5", "query 6"]
 }}
 """
@@ -59,16 +67,23 @@ Return ONLY valid JSON matching this schema:
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            temperature=1.1,
+            temperature=0.9,
         ),
     )
     return json.loads(response.text)
 
 
+
 async def generate_voiceover(text, output_audio="voice.mp3"):
-    # Energetic, clear US male voice at +15% speed for high Shorts retention
-    communicate = edge_tts.Communicate(text, "en-US-ChristopherNeural", rate="+15%")
+    # Warm, natural conversational voice with slight pacing boost
+    communicate = edge_tts.Communicate(
+        text,
+        "en-US-AndrewMultilingualNeural",
+        rate="+6%",
+        pitch="-2Hz"
+    )
     await communicate.save(output_audio)
+
 
 
 def download_pixabay_clips(queries):
