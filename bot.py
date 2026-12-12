@@ -37,29 +37,26 @@ def save_history(topics):
 def generate_viral_script(used_topics):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = f"""
-You are a master short-form storyteller for YouTube Shorts. Write a script that sounds like a sharp, engaging human creator explaining ONE fascinating story or idea, not a list of random trivia.
+You are a viral YouTube Shorts producer optimizing for 80%+ swipe-through retention and 110% watch-time loops.
 
-1. Review these previously used topics and choose a completely new, specific subject: {used_topics[-30:]}
-2. Focus on ONE single story, psychological experiment, historical event, or scientific paradox. Every single sentence must connect directly to the previous sentence to prove one clear point.
-3. Structure the 115-to-130-word script into four strict beats:
-   - Beat 1 (The Hook, 1 sentence): A bold, specific claim or question that creates immediate curiosity in 2 seconds.
-   - Beat 2 (The Setup, 2 sentences): Explain what happened or what people normally assume.
-   - Beat 3 (The Twist, 2 sentences): Reveal the unexpected turning point, flaw, or hidden truth using natural transitions like "but," "turns out," or "the problem was."
-   - Beat 4 (The Payoff, 1 sentence): Deliver the final takeaway that ties back to the opening hook so the story feels complete and meaningful.
-4. Writing style rules:
-   - Write in natural spoken English using contractions (don't, didn't, it's, that's).
-   - Vary sentence length. Mix short 5-word punchy sentences with normal explanatory sentences.
-   - Never use clichés like "Did you know," "In this video," "Imagine this," or "Let's dive in."
-   - Do not list disconnected facts. Tell one cohesive mini-story from start to finish.
-5. Provide 6 simple 1-to-2-word visual search queries for vertical stock videos that match each beat in chronological order.
+1. Review these already covered topics and pick a completely new, specific story or paradox: {used_topics[-30:]}
+2. Focus on ONE mind-blowing historical event, psychological experiment, or scientific paradox where every sentence builds toward a surprising payoff.
+3. Structure the 105-to-120-word script (38 to 44 seconds spoken) into four strict beats:
+   - Beat 1 (0-2s Hook): Start with a shocking contradiction or high-stakes moment. No "Did you know" or greetings.
+   - Beat 2 (Setup): Set the scene in 2 short, concrete sentences.
+   - Beat 3 (Twist): Reveal the unexpected truth using natural spoken transitions ("turns out," "the catch was," "but here's what happened").
+   - Beat 4 (Loop Payoff): End on a sharp realization whose final words flow grammatically straight back into the very first word of Beat 1 when the video replays.
+4. Provide 7 simple 1-to-2-word English stock video search queries matching the action beat by beat.
+5. Generate 6 topic-specific SEO tags (without # symbols) and 3 hashtags.
 
-Return ONLY valid JSON matching this exact schema:
+Return ONLY valid JSON matching this schema:
 {{
-  "topic": "Short specific topic label",
-  "title": "Catchy curiosity title under 50 characters #Shorts",
-  "description": "2-sentence summary of the point of the video with 4 relevant hashtags",
-  "script": "Full spoken voiceover script without beat labels or stage directions",
-  "search_queries": ["query 1", "query 2", "query 3", "query 4", "query 5", "query 6"]
+  "topic": "Short topic label",
+  "title": "High-curiosity title under 45 characters #Shorts",
+  "description": "1-sentence hook summary followed by 3 niche hashtags including #Shorts",
+  "tags": ["tag1", "tag2", "tag3", "tag4", "tag5", "tag6"],
+  "script": "Full spoken script with natural contractions and varied pacing",
+  "search_queries": ["q1", "q2", "q3", "q4", "q5", "q6", "q7"]
 }}
 """
     response = client.models.generate_content(
@@ -67,10 +64,11 @@ Return ONLY valid JSON matching this exact schema:
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            temperature=0.9,
+            temperature=0.95,
         ),
     )
     return json.loads(response.text)
+
 
 
 
@@ -163,22 +161,27 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def assemble_video(clip_paths, audio_path, ass_path, output_video="final_short.mp4"):
-    # Get exact audio duration
     probe = subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1", audio_path
     ]).decode().strip()
     audio_duration = float(probe)
-    clip_duration = (audio_duration / len(clip_paths)) + 0.5
+    clip_duration = (audio_duration / len(clip_paths)) + 0.4
 
     norm_clips = []
     for i, path in enumerate(clip_paths):
         norm_path = f"norm_{i}.mp4"
-        # Standardize every clip to 1080x1920, 30fps, trimmed to equal slice
+        # Scale up slightly and apply a smooth continuous zoom-in motion
+        vf_filter = (
+            "scale=1200:2134:force_original_aspect_ratio=increase,"
+            "crop=1200:2134,"
+            "zoompan=z='min(zoom+0.0015,1.12)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30,"
+            "format=yuv420p"
+        )
         subprocess.run([
             "ffmpeg", "-y", "-stream_loop", "-1", "-i", path,
             "-t", str(clip_duration),
-            "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
+            "-vf", vf_filter,
             "-an", norm_path
         ], check=True)
         norm_clips.append(norm_path)
@@ -192,7 +195,6 @@ def assemble_video(clip_paths, audio_path, ass_path, output_video="final_short.m
         "-c", "copy", "merged_video.mp4"
     ], check=True)
 
-    # Combine video, voiceover, and burn bold centered subtitles
     subprocess.run([
         "ffmpeg", "-y", "-i", "merged_video.mp4", "-i", audio_path,
         "-vf", f"ass={ass_path}",
@@ -202,7 +204,7 @@ def assemble_video(clip_paths, audio_path, ass_path, output_video="final_short.m
     ], check=True)
 
 
-def upload_to_youtube(video_path, title, description):
+def upload_to_youtube(video_path, title, description, tags):
     creds = Credentials(
         token=None,
         refresh_token=YT_REFRESH_TOKEN,
@@ -216,12 +218,12 @@ def upload_to_youtube(video_path, title, description):
         "snippet": {
             "title": title[:100],
             "description": description,
-            "tags": ["Shorts", "viral", "facts", "mindblowing"],
-            "categoryId": "27"  # Education
+            "tags": ["Shorts"] + tags,
+            "categoryId": "27"
         },
         "status": {
             "privacyStatus": "public",
-            "selfDeclaredMadeForKids": False
+            "selfDeclaredMadeForKids": False,
             "containsSyntheticMedia": True
         }
     }
@@ -230,6 +232,7 @@ def upload_to_youtube(video_path, title, description):
     request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
     response = request.execute()
     print(f"Uploaded successfully! Video ID: {response['id']}")
+
 
 
 def main():
@@ -251,10 +254,19 @@ def main():
     assemble_video(clips, "voice.mp3", "subs.ass")
 
     print("Uploading to YouTube...")
-    upload_to_youtube("final_short.mp4", data["title"], data["description"])
+    upload_to_youtube(
+        "final_short.mp4",
+        data["title"],
+        data["description"],
+        data.get("tags", [])
+    )
 
     used_topics.append(data["topic"])
     save_history(used_topics)
+
+
+if __name__ == "__main__":
+    main()
 
 
 if __name__ == "__main__":
