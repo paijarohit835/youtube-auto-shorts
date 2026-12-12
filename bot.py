@@ -222,6 +222,7 @@ def upload_to_youtube(video_path, title, description):
         "status": {
             "privacyStatus": "public",
             "selfDeclaredMadeForKids": False
+            "containsSyntheticMedia": True
         }
     }
 
