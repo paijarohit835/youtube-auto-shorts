@@ -1,8 +1,8 @@
-name: Auto Generate and Upload Shorts
+name: Auto Generate and Upload YouTube Shorts
 
 on:
   schedule:
-    - cron: '0 10,16,22 * * *'
+    - cron: '0 10,18 * * *'
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   publish-short:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -20,29 +20,25 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-          cache: 'pip'
 
-      - name: Install FFmpeg
+      - name: Install FFmpeg and dependencies
         run: |
-          curl -sL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz | tar -xJ --strip-components=1 -C /usr/local/bin --wildcards '*/ffmpeg' '*/ffprobe'
-
-      - name: Install Python dependencies
-        run: |
-          pip install --upgrade pip
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu
           pip install -r requirements.txt
 
-      - name: Run Story Bot
+      - name: Run YouTube Shorts Bot
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: python bot.py
 
-      - name: Update topic history
+      - name: Save updated topic history
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
           git add history.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update topic history" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Log uploaded topic" && git push)
