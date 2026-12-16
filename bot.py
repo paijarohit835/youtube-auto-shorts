@@ -25,7 +25,11 @@ HISTORY_FILE = "history.json"
 def load_history():
     if os.path.exists(HISTORY_FILE):
         with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-            return json.load(f).get("used_topics", [])
+            data = json.load(f)
+            if isinstance(data, dict):
+                return data.get("used_topics", [])
+            if isinstance(data, list):
+                return data
     return []
 
 
@@ -59,17 +63,35 @@ Return ONLY valid JSON matching this schema:
   "search_queries": ["q1", "q2", "q3", "q4", "q5", "q6", "q7"]
 }}
 """
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.95,
-        ),
-    )
-    return json.loads(response.text)
+    models_to_try = [
+        ("gemini-3.8-flash", "LOW"),
+        ("gemini-3.5-flash", None),
+        ("gemini-3.5-flash-lite", None),
+        ("gemini-3.5-flash-lite", None),
+    ]
+    last_error = None
+    for attempt, (model_name, thinking_lvl) in enumerate(models_to_try, start=1):
+        try:
+            print(f"Attempt {attempt}: Calling {model_name}...")
+            cfg = types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.95,
+            )
+            if thinking_lvl:
+                cfg.thinking_config = types.ThinkingConfig(thinking_level=thinking_lvl)
 
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=cfg,
+            )
+            return json.loads(response.text)
+        except Exception as e:
+            print(f"{model_name} failed ({e}). Retrying in 8s...")
+            last_error = e
+            time.sleep(8)
 
+    raise RuntimeError(f"All Gemini models failed after retries: {last_error}")
 
 
 async def generate_voiceover(text, output_audio="voice.mp3"):
@@ -81,7 +103,6 @@ async def generate_voiceover(text, output_audio="voice.mp3"):
         pitch="-2Hz"
     )
     await communicate.save(output_audio)
-
 
 
 def download_pixabay_clips(queries):
@@ -234,7 +255,6 @@ def upload_to_youtube(video_path, title, description, tags):
     print(f"Uploaded successfully! Video ID: {response['id']}")
 
 
-
 def main():
     used_topics = load_history()
     print("Generating viral script...")
@@ -263,10 +283,6 @@ def main():
 
     used_topics.append(data["topic"])
     save_history(used_topics)
-
-
-if __name__ == "__main__":
-    main()
 
 
 if __name__ == "__main__":
