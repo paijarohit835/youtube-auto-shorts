@@ -5,19 +5,16 @@ on:
     - cron: '0 10,18 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   publish-short:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
@@ -41,4 +38,5 @@ jobs:
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git add history.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Log uploaded topic" && git push)
+          git diff --quiet && git diff --staged --quiet || git commit -m "Log uploaded topic"
+          git push
