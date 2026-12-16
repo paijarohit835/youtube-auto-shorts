@@ -14,9 +14,9 @@ from googleapiclient.http import MediaFileUpload
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 PIXABAY_API_KEY = os.environ["PIXABAY_API_KEY"]
-YT_CLIENT_ID = os.environ["YT_CLIENT_ID"]
-YT_CLIENT_SECRET = os.environ["YT_CLIENT_SECRET"]
-YT_REFRESH_TOKEN = os.environ["YT_REFRESH_TOKEN"]
+YOUTUBE_CLIENT_ID = os.environ["YOUTUBE_CLIENT_ID"]
+YOUTUBE_CLIENT_SECRET = os.environ["YOUTUBE_CLIENT_SECRET"]
+YOUTUBE_REFRESH_TOKEN = os.environ["YOUTUBE_REFRESH_TOKEN"]
 
 HISTORY_FILE = "history.json"
 
@@ -121,51 +121,4 @@ def download_pixabay_clips(queries, target_count=6):
         )
         try:
             res = requests.get(url, headers=headers, timeout=10).json()
-            for hit in res.get("hits", []):
-                vid_id = hit["id"]
-                if vid_id in used_ids:
-                    continue
-                videos = hit.get("videos", {})
-                vid_url = (
-                    videos.get("small", {}).get("url")
-                    or videos.get("medium", {}).get("url")
-                )
-                if vid_url:
-                    path = f"clip_{len(clip_paths)}.mp4"
-                    vid_data = requests.get(vid_url, headers=headers, timeout=15).content
-                    with open(path, "wb") as f:
-                        f.write(vid_data)
-                    clip_paths.append(path)
-                    used_ids.add(vid_id)
-                    break
-        except Exception as e:
-            print(f"Pixabay query '{q}' skipped: {e}")
-
-    if not clip_paths:
-        raise RuntimeError("No background video clips could be downloaded.")
-    return clip_paths
-
-
-def format_ass_time(seconds):
-    h = int(seconds // 3600)
-    m = int((seconds % 3600) // 60)
-    s = int(seconds % 60)
-    cs = int((seconds - int(seconds)) * 100)
-    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
-
-
-def generate_ass_subtitles(audio_path, ass_path="subs.ass"):
-    model = WhisperModel("tiny", device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(audio_path, word_timestamps=True)
-
-    header = """[Script Info]
-ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial Black,88,&H0000FFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,8,3,5,40,40,40,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR
+            for
